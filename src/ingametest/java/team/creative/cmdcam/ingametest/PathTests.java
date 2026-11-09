@@ -29,6 +29,7 @@ import team.creative.cmdcam.client.gui.GuiPathRename;
 import team.creative.cmdcam.client.gui.GuiPathSave;
 import team.creative.cmdcam.client.gui.RowAction;
 import team.creative.cmdcam.client.path.LocalPaths;
+import team.creative.cmdcam.client.path.PathActions;
 import team.creative.cmdcam.client.path.PathEntry;
 import team.creative.cmdcam.client.path.ServerPaths;
 import team.creative.cmdcam.common.math.interpolation.CamInterpolation;
@@ -299,6 +300,59 @@ final class PathTests {
     }
 
     // ---------------------------------------------------------------- the tests
+
+    /** Paths as a player leaves them: saved by command, loaded, duplicated, one following the player. Named seed_..., cleaning up leaves them. */
+    void seed() {
+        String player = t.client(() -> mc.getSession().getUsername());
+        t.fillScene();
+        t.cam("save seed_" + player);
+        t.check(waitOnServer("seed_" + player, true), "not saved on the server");
+        t.cam("target self");
+        t.cam("save seed_follow_" + player);
+        t.clientDo(() -> CMDCamClient.getScene().points.clear());
+        t.cam("load seed_" + player);
+        t.check(t.waitFor(5000, () -> !CMDCamClient.getScene().points.isEmpty()), "not loaded");
+        t.clientDo(() -> {
+            for (PathEntry entry : PathEntry.collect())
+                if (entry.path.name.equals("seed_" + player))
+                    PathActions.duplicate(entry);
+        });
+        InGameTestMod.sleep(500);
+        t.info("folder now: " + t.client(LocalPaths::names));
+    }
+
+    /** Accounts sharing one game folder: paths of other accounts stay theirs, a renamed account keeps its own through the id. */
+    void testAccounts() {
+        cleanUp();
+        String player = t.client(PathActions::localPlayer);
+        String id = t.client(PathActions::localPlayerId);
+        t.check(!id.isEmpty(), "the session has no id");
+        t.fillScene();
+        t.cam("save t_acc_mine");
+        SavedPath mine = inFolder("t_acc_mine");
+        t.check(id.equals(mine.creatorId), "the id was not stored: " + mine.creatorId);
+
+        SavedPath other = path("t_acc_other", "SomeoneElse", 1000, 0);
+        other.creatorId = UUID.randomUUID().toString();
+        putLocal(other);
+        t.camRejected("save t_acc_other");
+        t.check("SomeoneElse".equals(inFolder("t_acc_other").creator), "the path of another account was overwritten");
+
+        // Same account under a new name, the id as the server writes it, with dashes
+        SavedPath renamed = path("t_acc_renamed", "OldName", 1000, 0);
+        renamed.creatorId = id.length() == 32 ? id.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5") : id;
+        putLocal(renamed);
+        t.cam("save t_acc_renamed");
+        SavedPath after = inFolder("t_acc_renamed");
+        t.check(player.equals(after.creator) && after.savedAt > 1000, "a renamed account could not overwrite its own path: " + after.creator);
+
+        // Older files only have the name
+        SavedPath byName = path("t_acc_name", player, 1000, 0);
+        putLocal(byName);
+        t.cam("save t_acc_name");
+        t.check(inFolder("t_acc_name").savedAt > 1000, "a path with only the name was not taken as own");
+        cleanUp();
+    }
 
     void testStorage() throws Exception {
         cleanUp();

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 (2026-11-09)
+
+For several accounts sharing one Minecraft instance.
+
+- Paths in the folder now also store the id of the account that saved or copied them. An account that was renamed keeps its own paths, before only the name counted
+- Paths of another account in the folder still cannot be overwritten by `/cam save` or the save screen. Loading, copying, renaming and deleting them works as before
+
+Not fixed:
+
+- A hang while the game starts was reported after switching accounts, with a `ConcurrentModificationException` in Minecraft's language loading (`Locale`). CMDCam is not in that stack trace, does not read the `cmdcam-paths` folder while the game starts and starts no threads. In tests in GT New Horizons and plain Forge, starting with paths of another account in the folder worked every time. The cause is not known yet
+
 ## 0.2.0 (2026-11-05)
 
 Saved paths now work in all worlds and on all servers. See [Saved paths](README.md#saved-paths).

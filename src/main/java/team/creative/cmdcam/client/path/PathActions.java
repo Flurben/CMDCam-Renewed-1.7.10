@@ -38,9 +38,26 @@ public final class PathActions {
         return mc.getSession().getUsername();
     }
 
-    /** The name decides here, the id of the player differs between launchers and servers without online mode. The server checks on its own with what it knows. */
+    /** The id of the account this game was started with, without dashes as the session has it. Empty if the launcher gave none. */
+    public static String localPlayerId() {
+        String id = mc.getSession().getPlayerID();
+        return id == null ? "" : id;
+    }
+
+    /**
+     * Several accounts can share one game folder. A path is this account's if the name or the id matches: the id keeps the paths of an account which was renamed, the name those
+     * saved before ids were stored and by launchers handing out other ids. The server checks on its own with what it knows.
+     */
     public static boolean isOwnPath(SavedPath path) {
-        return path.creator.isEmpty() || path.creator.equalsIgnoreCase(localPlayer());
+        if (path.creator.isEmpty() || path.creator.equalsIgnoreCase(localPlayer()))
+            return true;
+        return sameId(path.creatorId, localPlayerId());
+    }
+
+    /** The server writes ids with dashes, the session without. */
+    static boolean sameId(String a, String b) {
+        String first = a.replace("-", "");
+        return !first.isEmpty() && first.equalsIgnoreCase(b.replace("-", ""));
     }
 
     /** Stores it in the folder and, if the server has the mod, also on the server. The creator is this player, the server checks on its own if this player may save there. */
@@ -54,6 +71,7 @@ public final class PathActions {
         // A name only differing in case is the same file on some systems, the old spelling stays with it
         SavedPath path = new SavedPath(existing != null ? existing.name : name, scene);
         path.creator = localPlayer();
+        path.creatorId = localPlayerId();
         path.savedAt = System.currentTimeMillis();
         if (existing != null)
             path.lastLoaded = existing.lastLoaded;
@@ -138,6 +156,7 @@ public final class PathActions {
         Collection<String> taken = LocalPaths.names();
         SavedPath copy = new SavedPath(PathNames.free(PathNames.sanitize(entry.path.name), taken), entry.path.scene.copy());
         copy.creator = localPlayer();
+        copy.creatorId = localPlayerId();
         copy.savedAt = System.currentTimeMillis();
         return LocalPaths.write(copy) ? copy.name : null;
     }

@@ -624,6 +624,9 @@ public class InGameTestMod {
             createWorld();
             line("REACHED world");
 
+            // Leaves paths behind on purpose, for a following launch with another account
+            if (Boolean.getBoolean("cmdcam.ingametest.seed"))
+                test("seed: paths left for another account", paths::seed);
             test("linear path stays exactly on its points", this::testLinearAccuracy);
             test("all interpolations", this::testInterpolations);
             test("timer in ticks", this::testTickTimer);
@@ -651,6 +654,7 @@ public class InGameTestMod {
             test("save and load through the server", this::testSaveLoad);
             test("paths: stored in the folder of the game", paths::testStorage);
             test("paths: move between worlds", paths::testBetweenWorlds);
+            test("paths: accounts sharing the folder", paths::testAccounts);
             test("paths: list opens from chat, sorts and filters", paths::testList);
             test("paths: load, duplicate, rename, delete in the list", paths::testRowActions);
             test("paths: advanced load moves the whole path", paths::testAdvancedLoad);
