@@ -16,6 +16,7 @@ import java.util.Set;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
 import team.creative.cmdcam.CMDCam;
 import team.creative.cmdcam.common.scene.SavedPath;
@@ -31,19 +32,43 @@ public final class LocalPaths {
     public static final String FOLDER_NAME = "cmdcam-paths";
     private static final String EXTENSION = ".nbt";
     private static final String LEGACY_FILE = CMDCam.MODID + "_scenes.dat";
+    /** Far more than a path with the most points a server accepts. Anything bigger is not a path and is left alone instead of being unpacked. */
+    static final long MAX_FILE_SIZE = 4L * 1024 * 1024;
+    /** Limit for the unpacked data, the same Minecraft uses for packets. A broken or hostile file fails reading instead of filling the memory. */
+    static final long MAX_NBT_SIZE = 16L * 1024 * 1024;
 
     private static final List<SavedPath> PATHS = new ArrayList<>();
     private static File folder;
     private static File configFolder;
     private static int unreadable;
+    /** Who the scenes of the older version belong to, they are moved once the folder is first used. Null when there is nothing left to do. */
+    private static String pendingMigration;
 
     private LocalPaths() {}
 
-    public static void init(File gameFolder, File config) {
+    /**
+     * Only remembers where things are. Nothing is read or written while the game starts: the folder may be shared by several accounts, synchronised or contain files of others, and
+     * none of that may keep the game from starting.
+     */
+    public static void init(File gameFolder, File config, String player) {
         folder = new File(gameFolder, FOLDER_NAME);
         configFolder = config;
-        if (!folder.isDirectory() && !folder.mkdirs())
-            CMDCam.LOGGER.error("Could not create {}", folder);
+        pendingMigration = player;
+    }
+
+    /** Runs the move of the older scenes the first time the folder is used. A failure is logged and does not stop the use of the folder. */
+    private static void prepare() {
+        String creator = pendingMigration;
+        if (creator == null)
+            return;
+        pendingMigration = null;
+        try {
+            int migrated = migrateLegacyFile(creator);
+            if (migrated > 0)
+                CMDCam.LOGGER.info("Moved {} saved scenes to the {} folder", migrated, FOLDER_NAME);
+        } catch (RuntimeException e) {
+            CMDCam.LOGGER.error("Could not move the scenes of the older version", e);
+        }
     }
 
     public static File folder() {
@@ -51,6 +76,7 @@ public final class LocalPaths {
     }
 
     public static void refresh() {
+        prepare();
         PATHS.clear();
         unreadable = 0;
         File[] files = folder.listFiles();
@@ -68,13 +94,19 @@ public final class LocalPaths {
         }
     }
 
-    private static SavedPath read(String name, File file) {
-        try (InputStream input = new FileInputStream(file)) {
-            SavedPath path = SavedPath.load(name, CompressedStreamTools.readCompressed(input));
+    /** Never throws: a file which cannot be used counts as unreadable and stays where it is. */
+    static SavedPath read(String name, File file) {
+        if (file.length() > MAX_FILE_SIZE) {
+            CMDCam.LOGGER.warn("Ignored {}, it is {} bytes, too large for a path", file, file.length());
+            return null;
+        }
+        try {
+            byte[] data = Files.readAllBytes(file.toPath());
+            SavedPath path = SavedPath.load(name, CompressedStreamTools.func_152457_a(data, new NBTSizeTracker(MAX_NBT_SIZE)));
             if (path.isSane())
                 return path;
             CMDCam.LOGGER.warn("Ignored {}, it contains invalid values", file);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | StackOverflowError | OutOfMemoryError e) {
             CMDCam.LOGGER.warn("Could not read " + file, e);
         }
         return null;
@@ -117,6 +149,7 @@ public final class LocalPaths {
 
     /** Written to a separate file first, a crash in the middle cannot destroy what is there. */
     public static boolean write(SavedPath path) {
+        prepare();
         if (!PathNames.isValid(path.name))
             return false;
         File temporary = new File(folder, path.name + EXTENSION + ".tmp");
@@ -198,9 +231,17 @@ public final class LocalPaths {
             CMDCam.LOGGER.error("Could not read the scenes of the older version from " + legacy, e);
             return moved;
         }
-        if (complete && !legacy.renameTo(new File(configFolder, LEGACY_FILE + ".migrated")))
+        if (complete && !legacy.renameTo(freeFile(configFolder, LEGACY_FILE + ".migrated")))
             CMDCam.LOGGER.warn("Could not rename {}, its scenes will be copied again on the next start", legacy);
         return moved;
+    }
+
+    /** Renaming onto an existing file fails on Windows, which would copy the same scenes again on every start. */
+    private static File freeFile(File directory, String name) {
+        File file = new File(directory, name);
+        for (int i = 2; file.exists(); i++)
+            file = new File(directory, name + i);
+        return file;
     }
 
 }

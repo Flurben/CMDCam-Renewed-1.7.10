@@ -10,6 +10,7 @@ import team.creative.cmdcam.client.path.ServerPaths;
 import team.creative.cmdcam.server.CMDCamServer;
 import team.creative.cmdcam.common.math.point.CamPoint;
 import team.creative.cmdcam.common.math.vec.Vec3d;
+import team.creative.cmdcam.common.command.SceneCommands;
 import team.creative.cmdcam.common.scene.CamScene;
 import team.creative.cmdcam.common.target.CamTarget;
 import team.creative.cmdcam.common.util.EntityUtil;
@@ -30,6 +31,8 @@ public class CMDCamClient {
     private static boolean smoothCameraCache;
 
     private static long protectServerUntil;
+    /** The warning about playing without a smooth start on a server comes once per connection. */
+    private static boolean warnedSmoothStart;
     private static EntityPlayerMP protectedPlayer;
 
     /**
@@ -78,6 +81,7 @@ public class CMDCamClient {
         serverAvailable = false;
         scene = CamScene.createDefault();
         targetMarker = null;
+        warnedSmoothStart = false;
         ServerPaths.reset();
     }
 
@@ -144,10 +148,19 @@ public class CMDCamClient {
                 toPlay.posTarget = null;
         }
 
+        if (!warnedSmoothStart && !mc.isSingleplayer() && !toPlay.outside() && !toPlay.serverSynced() && !safeStart(toPlay)) {
+            warnedSmoothStart = true;
+            SceneCommands.warnServers(mc.thePlayer);
+        }
+
         toPlay.bind(mc.theWorld, partialTicks);
         run = new CamRun(mc.theWorld, toPlay);
         if (run.done())
             abort();
+    }
+
+    private static boolean safeStart(CamScene scene) {
+        return scene.smoothBeginning && (scene.smoothStartDuration == CamScene.SMOOTH_START_AUTO || scene.smoothStartDuration >= CamScene.SMOOTH_START_SAFE);
     }
 
     public static void pause() {

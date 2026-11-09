@@ -63,6 +63,7 @@ public class CommandCam extends CamCommandBase implements CamCommandProcessor {
         sendUsage(sender, "/cam pitch|yaw|pos step <value>", "how fast targets are followed, 1 is instantly");
         sendUsage(sender, "/cam follow_center [x y z ...]", "where a following scene is previewed");
         sendUsage(sender, "/cam smooth_start|distance_timing|hide_gui|return_start [true|false]", "get or set");
+        sendUsage(sender, "/cam smooth_start_duration [auto|<duration>]", "how long the move to the first point takes, auto goes by the distance");
         sendUsage(sender, "/cam spinning_fix [no_fix|fix|fix_keep_direction]", "get or set");
         sendUsage(sender, "/cam timer [realtime|ticks]", "get or set, ticks stays in sync with the game when recording");
         sendUsage(sender, "/cam show|hide [all|<interpolation>]", "preview paths, nothing means the active one");

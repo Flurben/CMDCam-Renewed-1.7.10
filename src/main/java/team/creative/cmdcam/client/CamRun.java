@@ -52,7 +52,8 @@ public class CamRun {
             }
         }
 
-        for (StagePlan.Entry entry : StagePlan.create(scene.points, scene.interpolation, scene.pitchMode, scene.duration, scene.loop, from))
+        for (StagePlan.Entry entry : StagePlan.create(scene.points, scene.interpolation, scene.pitchMode, scene.duration, scene.loop, from,
+            scene.smoothStartDuration))
             stages.add(new CamRunStage(scene, entry));
 
         mode.started();

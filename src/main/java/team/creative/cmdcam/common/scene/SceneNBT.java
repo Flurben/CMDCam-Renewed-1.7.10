@@ -53,6 +53,8 @@ public final class SceneNBT {
         nbt.setTag("points", list);
 
         nbt.setBoolean("smooth_start", scene.smoothBeginning);
+        if (scene.smoothStartDuration != CamScene.SMOOTH_START_AUTO) // Older versions ignore it and keep their own timing
+            nbt.setLong("smooth_start_duration", scene.smoothStartDuration);
         nbt.setInteger("pitch_mode", scene.pitchMode.ordinal());
         nbt.setBoolean("d_timing", scene.distanceBasedTiming);
         nbt.setBoolean("hide_gui", scene.hideGui);
@@ -84,6 +86,7 @@ public final class SceneNBT {
             scene.points.add(loadPoint(list.getCompoundTagAt(i)));
 
         scene.smoothBeginning = nbt.getBoolean("smooth_start");
+        scene.smoothStartDuration = Math.max(CamScene.SMOOTH_START_AUTO, Math.min(CamScene.SMOOTH_START_MAX, nbt.getLong("smooth_start_duration")));
         int pitchMode = nbt.getInteger("pitch_mode");
         if (pitchMode >= 0 && pitchMode < CamPitchMode.values().length)
             scene.pitchMode = CamPitchMode.values()[pitchMode];

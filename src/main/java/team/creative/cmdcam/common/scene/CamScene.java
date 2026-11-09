@@ -26,12 +26,19 @@ public class CamScene implements PathContext {
     public static final double DEFAULT_LOOK_STEP = 10;
     public static final double DEFAULT_POS_STEP = 2;
 
+    /** The smooth start takes as long as its distance needs, 10 blocks per second, from 1 to 20 seconds. */
+    public static final long SMOOTH_START_AUTO = 0;
+    /** Below this the start is so fast that it looks like and is seen by servers as a teleport. */
+    public static final long SMOOTH_START_SAFE = 1000;
+    public static final long SMOOTH_START_MAX = 10 * 60 * 1000;
+
     public static CamScene createDefault() {
         CamScene scene = new CamScene();
         scene.duration = DurationParser.parse(CMDCamConfig.defaultDuration, 10000);
         scene.setMode(CMDCamConfig.defaultMode);
         scene.interpolation = CamInterpolation.getOrDefault(CMDCamConfig.defaultInterpolation);
         scene.smoothBeginning = CMDCamConfig.defaultSmoothStart;
+        scene.smoothStartDuration = CMDCamConfig.defaultSmoothStartDurationMillis();
         scene.hideGui = CMDCamConfig.defaultHideGui;
         scene.returnToStart = CMDCamConfig.defaultReturnToStart;
         return scene;
@@ -54,6 +61,8 @@ public class CamScene implements PathContext {
     public List<CamPoint> points = new ArrayList<>();
 
     public boolean smoothBeginning = true;
+    /** How long the smooth start takes in milliseconds, {@link #SMOOTH_START_AUTO} for a time from the distance. */
+    public long smoothStartDuration = SMOOTH_START_AUTO;
     public CamPitchMode pitchMode = CamPitchMode.FIX_KEEP_DIRECTION;
     public boolean distanceBasedTiming = false;
 
@@ -182,6 +191,7 @@ public class CamScene implements PathContext {
         for (CamPoint point : scene.points)
             points.add(point.copy());
         smoothBeginning = scene.smoothBeginning;
+        smoothStartDuration = scene.smoothStartDuration;
         pitchMode = scene.pitchMode;
         distanceBasedTiming = scene.distanceBasedTiming;
         hideGui = scene.hideGui;

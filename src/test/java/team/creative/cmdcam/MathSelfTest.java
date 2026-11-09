@@ -305,6 +305,11 @@ public class MathSelfTest {
         near("smooth start begins at the camera", 5, smooth.get(0).points.get(0).x);
         near("smooth start ends at the first point", 0, smooth.get(0).points.get(1).x);
         check("smooth start is not too short", smooth.get(0).duration >= 1000);
+        check("auto smooth start goes by the distance", smooth.get(0).duration == StagePlan.create(line(), CamInterpolation.LINEAR, CamPitchMode.FIX, 1000, 0, p(5, 5, 5, 0),
+            0).get(0).duration);
+        check("smooth start keeps its set duration", StagePlan.create(line(), CamInterpolation.LINEAR, CamPitchMode.FIX, 1000, 0, p(5, 5, 5, 0), 250).get(0).duration == 250);
+        check("a long smooth start is not cut", StagePlan.create(line(), CamInterpolation.LINEAR, CamPitchMode.FIX, 1000, 0, p(5, 5, 5, 0), 60000).get(0).duration == 60000);
+        check("a set smooth start does not change the main stage", StagePlan.create(line(), CamInterpolation.LINEAR, CamPitchMode.FIX, 1000, 0, p(5, 5, 5, 0), 250).get(1).duration == 1000);
 
         // Regression of upstream #74: With a smooth start the loop must still go through the whole path
         List<StagePlan.Entry> loop = StagePlan.create(line(), CamInterpolation.LINEAR, CamPitchMode.FIX, 1000, 2, p(5, 5, 5, 0));

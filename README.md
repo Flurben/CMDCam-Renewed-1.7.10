@@ -70,11 +70,18 @@ To build the mod, which also runs these tests:
 | `/cam interpolation [linear\|cubic\|hermite\|cosine\|circular\|invcircular]` | Shape of the path |
 | `/cam target\|follow [none\|self\|select\|player <name>\|entity <selector>\|pos <x y z>]` | Look at or move with a target |
 | `/cam pitch\|yaw\|pos step <value>` | How fast targets are followed, `1` is instantly |
+| `/cam smooth_start [true\|false]` | Fly from where you are to the first point before the scene starts. On by default |
+| `/cam smooth_start_duration [auto\|<duration>]` | How long that flight takes. `auto` goes by the distance, 10 blocks per second, from 1 to 20 seconds |
 | `/cam show\|hide [all\|<interpolation>]` | Preview paths in the world |
 | `/cam save [name]` | Store the path in the `cmdcam-paths` folder, and on the server if it has the mod. Without a name it opens the [save screen](#saved-paths) |
 | `/cam load [name]` | Load a path. Without a name it opens the [list of paths](#saved-paths) |
 | `/cam list`, `/cam delete <name>` | The paths in the `cmdcam-paths` folder |
 | `/cam info` | Everything about the current scene |
+
+New scenes take both smooth start settings from the mod's config (Mods → CMDCam Renewed → Config, or `config/cmdcam.cfg`).
+
+> [!WARNING]
+> **Turning smooth start off on a server:** the camera then jumps straight to the first point. In default mode this moves your player, and anti-cheat plugins can see that as teleporting, flying or moving too fast and kick or ban you. A smooth start shorter than 1 second carries the same risk. Ask the server staff first, or use outside mode. CMDCam warns about this in chat.
 
 `/cam-server` (permission level 2, usable from command blocks) stores scenes in the world and plays them for others: `start <scene> <players> [duration] [loops]`, `stop|pause|resume <players>`, `get <scene> <setting> ...`, `create|remove <scene>`, `list`, `clear`.
 

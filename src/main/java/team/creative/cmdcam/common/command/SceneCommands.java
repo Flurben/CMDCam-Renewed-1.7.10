@@ -8,8 +8,10 @@ import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import team.creative.cmdcam.common.math.interpolation.CamInterpolation;
 import team.creative.cmdcam.common.math.interpolation.CamPitchMode;
@@ -24,7 +26,7 @@ import team.creative.cmdcam.common.util.EntityFinder;
 public final class SceneCommands {
 
     public static final List<String> SUB_COMMANDS = Arrays.asList("clear", "add", "insert", "set", "remove", "duration", "loops", "goto", "mode", "target", "follow", "pitch", "yaw",
-        "pos", "interpolation", "smooth_start", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info");
+        "pos", "interpolation", "smooth_start", "smooth_start_duration", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info");
 
     private SceneCommands() {}
 
@@ -113,8 +115,28 @@ public final class SceneCommands {
                     scene.smoothBeginning = CamCommandBase.parseBool(rest[0]);
                     processor.markDirty(sender);
                     CamCommandBase.send(sender, "scene.smooth_beginning", state(scene.smoothBeginning));
+                    if (!scene.smoothBeginning)
+                        warnServers(sender);
                 } else
                     CamCommandBase.send(sender, "scene.output.smooth_beginning", state(scene.smoothBeginning));
+                return true;
+            case "smooth_start_duration":
+                scene = processor.getScene(sender, name);
+                if (rest.length > 0) {
+                    if (rest[0].equalsIgnoreCase("auto"))
+                        scene.smoothStartDuration = CamScene.SMOOTH_START_AUTO;
+                    else {
+                        long duration = CamCommandBase.parseDurationArg(rest[0]);
+                        if (duration > CamScene.SMOOTH_START_MAX)
+                            throw new CommandException("cam.smooth_start.too_long", DurationParser.print(CamScene.SMOOTH_START_MAX));
+                        scene.smoothStartDuration = duration;
+                    }
+                    processor.markDirty(sender);
+                    CamCommandBase.send(sender, "scene.smooth_start_duration", smoothStartDuration(scene));
+                    if (scene.smoothStartDuration != CamScene.SMOOTH_START_AUTO && scene.smoothStartDuration < CamScene.SMOOTH_START_SAFE)
+                        warnServers(sender);
+                } else
+                    CamCommandBase.send(sender, "scene.output.smooth_start_duration", smoothStartDuration(scene));
                 return true;
             case "spinning_fix":
                 scene = processor.getScene(sender, name);
@@ -172,6 +194,19 @@ public final class SceneCommands {
             default:
                 return false;
         }
+    }
+
+    private static IChatComponent smoothStartDuration(CamScene scene) {
+        if (scene.smoothStartDuration == CamScene.SMOOTH_START_AUTO)
+            return new ChatComponentTranslation("cam.smooth_start.auto");
+        return new ChatComponentText(DurationParser.print(scene.smoothStartDuration));
+    }
+
+    /** Turning the smooth start off or making it very short is fine in singleplayer, but servers may punish the jump. */
+    public static void warnServers(ICommandSender sender) {
+        ChatComponentTranslation warning = new ChatComponentTranslation("cam.smooth_start.warning");
+        warning.getChatStyle().setColor(EnumChatFormatting.GOLD);
+        sender.addChatMessage(warning);
     }
 
     private static IChatComponent state(boolean value) {
@@ -335,6 +370,9 @@ public final class SceneCommands {
             CamCommandBase.send(sender, "scene.output.endless");
         else
             CamCommandBase.send(sender, "scene.output.loops", scene.loop);
+        CamCommandBase.send(sender, "scene.output.smooth_beginning", state(scene.smoothBeginning));
+        if (scene.smoothBeginning)
+            CamCommandBase.send(sender, "scene.output.smooth_start_duration", smoothStartDuration(scene));
         if (scene.lookTarget != null)
             CamCommandBase.send(sender, "scene.output.look", scene.lookTarget.print(sender.getEntityWorld()));
         if (scene.posTarget != null)
@@ -374,6 +412,8 @@ public final class SceneCommands {
                     return CamCommandBase.matching(args[1], "step");
                 case "duration":
                     return CamCommandBase.matching(args[1], "10s", "30s", "1m", "500ms");
+                case "smooth_start_duration":
+                    return CamCommandBase.matching(args[1], "auto", "2s", "5s", "10s");
                 default:
                     break;
             }

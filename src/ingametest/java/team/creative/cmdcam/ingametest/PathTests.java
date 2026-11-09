@@ -407,15 +407,33 @@ final class PathTests {
         invalid.scene.points.get(1).x = Double.NaN;
         File invalidFile = new File(folder, "t_invalid.nbt");
         CompressedStreamTools.writeCompressed(invalid.save(), new java.io.FileOutputStream(invalidFile));
+        // A file claiming an int array of 500 million entries would need 2 GB to unpack
+        java.io.ByteArrayOutputStream bombData = new java.io.ByteArrayOutputStream();
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(bombData))) {
+            out.writeByte(10);
+            out.writeUTF("");
+            out.writeByte(11);
+            out.writeUTF("points");
+            out.writeInt(500_000_000);
+            for (int i = 0; i < 1000; i++)
+                out.writeInt(i);
+        }
+        File bomb = new File(folder, "t_bomb.nbt");
+        Files.write(bomb.toPath(), bombData.toByteArray());
+        File oversized = new File(folder, "t_oversized.nbt");
+        Files.write(oversized.toPath(), new byte[5 * 1024 * 1024]);
+        long readStart = System.nanoTime();
         int count = t.client(() -> {
             LocalPaths.refresh();
             return LocalPaths.unreadable();
         });
-        t.check(count >= 2, "damaged files should be counted, have " + count);
+        long readMillis = (System.nanoTime() - readStart) / 1000000;
+        t.check(count >= 4, "damaged files should be counted, have " + count);
+        t.check(readMillis < 5000, "reading damaged files took " + readMillis + " ms");
         t.check(inFolder("t_taken") != null, "a damaged file hid the others");
-        t.check(inFolder("t_damaged") == null && inFolder("t_invalid") == null, "a damaged file was loaded");
-        t.check(damaged.isFile() && invalidFile.isFile(), "damaged files were removed");
-        t.check(damaged.delete() && invalidFile.delete(), "cleaning up");
+        t.check(inFolder("t_damaged") == null && inFolder("t_invalid") == null && inFolder("t_bomb") == null && inFolder("t_oversized") == null, "a damaged file was loaded");
+        t.check(damaged.isFile() && invalidFile.isFile() && bomb.isFile() && oversized.isFile(), "damaged files were removed");
+        t.check(damaged.delete() && invalidFile.delete() && bomb.delete() && oversized.delete(), "cleaning up");
 
         // Scenes of the previous version, in one file in the config folder
         File config = new File(mc.mcDataDir, "config");

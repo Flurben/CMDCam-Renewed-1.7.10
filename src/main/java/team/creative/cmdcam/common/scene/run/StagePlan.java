@@ -34,6 +34,15 @@ public class StagePlan {
      *            where the camera currently is (in the same space as the points) or null to start directly at the first point
      */
     public static List<Entry> create(List<CamPoint> scenePoints, CamInterpolation interpolation, CamPitchMode pitchMode, long duration, int loop, CamPoint smoothStartFrom) {
+        return create(scenePoints, interpolation, pitchMode, duration, loop, smoothStartFrom, 0);
+    }
+
+    /**
+     * @param smoothStartDuration
+     *            how long the smooth start takes in milliseconds, 0 or less for a time from its distance
+     */
+    public static List<Entry> create(List<CamPoint> scenePoints, CamInterpolation interpolation, CamPitchMode pitchMode, long duration, int loop, CamPoint smoothStartFrom,
+            long smoothStartDuration) {
         if (scenePoints.isEmpty())
             return Collections.emptyList();
 
@@ -55,7 +64,7 @@ public class StagePlan {
             points.after(first);
             points.fixSpinning(CamPitchMode.FIX);
             // 10 blocks per second, at least one second so a pure rotation is not abrupt
-            long smoothDuration = (long) Math.max(1000, Math.min(20000, points.estimateLength() * 100));
+            long smoothDuration = smoothStartDuration > 0 ? smoothStartDuration : (long) Math.max(1000, Math.min(20000, points.estimateLength() * 100));
             stages.add(new Entry(CamInterpolation.HERMITE, smoothDuration, 0, points, false));
         }
 

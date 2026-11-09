@@ -635,6 +635,7 @@ public class InGameTestMod {
             test("zoom and roll while playing", this::testZoomRoll);
             test("spinning fix and scene not modified", this::testSpinning);
             test("smooth start", this::testSmoothStart);
+            test("smooth start duration and warnings", this::testSmoothStartDuration);
             test("distance timing", this::testDistanceTiming);
             test("keys add, start, stop, clear", this::testKeys);
             test("held keys zoom and roll", this::testHeldKeys);
@@ -875,6 +876,84 @@ public class InGameTestMod {
         check(maxStep(frames) < 15, "smooth start jumped " + maxStep(frames));
         near("ends at the last point", 60, frames.get(frames.size() - 1).x, 2);
         check(seconds(frames) > 1.5, "the smooth part is missing, took " + seconds(frames));
+    }
+
+    private void testSmoothStartDuration() {
+        addPoint(50, 100, 0, 0, 0, 0, 70);
+        addPoint(60, 100, 0, 0, 0, 0, 70);
+        cam("smooth_start true");
+        cam("smooth_start_duration 1500ms");
+        check(client(() -> CMDCamClient.getScene().smoothStartDuration) == 1500, "the duration was not set");
+        // Automatic would take about 5 seconds for these 50 blocks
+        List<Frame> frames = playing(play("start 1s", 15000));
+        checkFinite(frames, "set duration");
+        near("begins where the camera is", SPAWN_X, frames.get(0).x, 4);
+        near("ends at the last point", 60, frames.get(frames.size() - 1).x, 2);
+        check(seconds(frames) > 2 && seconds(frames) < 4, "1.5s smooth start and 1s scene took " + seconds(frames));
+
+        int before = chatLines();
+        cam("smooth_start_duration 5s");
+        check(!chatSince(before).contains("anti-cheat"), "warned about a safe duration");
+        before = chatLines();
+        cam("smooth_start_duration 200ms");
+        check(chatSince(before).contains("anti-cheat"), "no warning for a very short smooth start: " + chatSince(before));
+        before = chatLines();
+        cam("smooth_start false");
+        check(chatSince(before).contains("anti-cheat"), "no warning when turning it off: " + chatSince(before));
+        cam("smooth_start true");
+        camRejected("smooth_start_duration 11m");
+        camRejected("smooth_start_duration soon");
+        check(client(() -> CMDCamClient.getScene().smoothStartDuration) == 200, "a rejected value changed the duration");
+        cam("smooth_start_duration auto");
+        check(client(() -> CMDCamClient.getScene().smoothStartDuration) == CamScene.SMOOTH_START_AUTO, "auto was not set");
+
+        // Saved with the scene, scenes without it stay automatic
+        CamScene scene = new CamScene();
+        scene.smoothStartDuration = 2500;
+        check(team.creative.cmdcam.common.scene.SceneNBT.load(team.creative.cmdcam.common.scene.SceneNBT.save(scene)).smoothStartDuration == 2500, "not saved");
+        check(team.creative.cmdcam.common.scene.SceneNBT.load(team.creative.cmdcam.common.scene.SceneNBT.save(new CamScene())).smoothStartDuration == 0, "auto not kept");
+        net.minecraft.nbt.NBTTagCompound broken = team.creative.cmdcam.common.scene.SceneNBT.save(scene);
+        broken.setLong("smooth_start_duration", -5);
+        check(team.creative.cmdcam.common.scene.SceneNBT.load(broken).smoothStartDuration == 0, "a negative duration was loaded");
+        broken.setLong("smooth_start_duration", Long.MAX_VALUE);
+        check(team.creative.cmdcam.common.scene.SceneNBT.load(broken).smoothStartDuration == CamScene.SMOOTH_START_MAX, "a huge duration was loaded");
+
+        // The default for new scenes from the config
+        String saved = team.creative.cmdcam.CMDCamConfig.defaultSmoothStartDuration;
+        try {
+            team.creative.cmdcam.CMDCamConfig.defaultSmoothStartDuration = "3s";
+            check(CamScene.createDefault().smoothStartDuration == 3000, "the config default was not used");
+            team.creative.cmdcam.CMDCamConfig.defaultSmoothStartDuration = "whenever";
+            check(CamScene.createDefault().smoothStartDuration == 0, "an unreadable config value should be auto");
+            team.creative.cmdcam.CMDCamConfig.defaultSmoothStartDuration = " AUTO ";
+            check(CamScene.createDefault().smoothStartDuration == 0, "auto in the config");
+        } finally {
+            team.creative.cmdcam.CMDCamConfig.defaultSmoothStartDuration = saved;
+        }
+        check(client(() -> team.creative.cmdcam.CMDCamConfig.config.getCategory(team.creative.cmdcam.CMDCamConfig.CATEGORY).get("defaultSmoothStart").comment.contains("anti-cheat")),
+            "the config has no warning");
+    }
+
+    /** The chat keeps at most 100 messages, it is emptied so the new ones can be counted. @return 0 */
+    private int chatLines() {
+        return client(() -> {
+            chatList().clear();
+            return 0;
+        });
+    }
+
+    private String chatSince(int before) {
+        return client(() -> {
+            List<net.minecraft.client.gui.ChatLine> lines = chatList();
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < lines.size() - before; i++)
+                text.append(lines.get(i).func_151461_a().getUnformattedText()).append(" | ");
+            return text.toString();
+        });
+    }
+
+    private List<net.minecraft.client.gui.ChatLine> chatList() {
+        return ReflectionHelper.getPrivateValue(net.minecraft.client.gui.GuiNewChat.class, mc.ingameGUI.getChatGUI(), "chatLines", "field_146252_h");
     }
 
     private void testDistanceTiming() {
@@ -1673,7 +1752,8 @@ public class InGameTestMod {
             "@a[name=]", "@r[c=-5]", "#", "#x", "#-1", "1s", "-5s", "99999999999d", "true", "default", "%s%s%s", "§c", "null" };
 
     private static final String[] CLIENT_ONLY_SAFE = { "add", "insert", "set", "remove", "duration", "loops", "goto", "mode", "target", "follow", "pitch", "yaw", "pos",
-            "interpolation", "smooth_start", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info", "show", "hide", "load", "follow_center", "clear", "resume",
+            "interpolation", "smooth_start", "smooth_start_duration", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info", "show", "hide", "load",
+            "follow_center", "clear", "resume",
             "pause", "stop", "list", "delete", "nonsense", "start", "save" };
 
     private void testFuzzClient() {
@@ -1752,7 +1832,7 @@ public class InGameTestMod {
                         }
                 }
             for (String setting : new String[] { "add", "insert", "set", "remove", "duration", "loops", "goto", "mode", "target", "follow", "pitch", "yaw", "pos", "interpolation",
-                    "smooth_start", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info" })
+                    "smooth_start", "smooth_start_duration", "spinning_fix", "distance_timing", "hide_gui", "return_start", "timer", "info" })
                 for (String bad : BAD)
                     for (String[] args : new String[][] { { "get", "fuzz", setting, bad }, { "get", "fuzz", setting, "1", bad }, { "get", "fuzz", setting, "@a", bad }, { "get", "fuzz",
                             setting, "entity", bad }, { "get", "fuzz", setting, "pos", bad, bad, bad } })

@@ -13,7 +13,6 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.world.World;
 import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.common.MinecraftForge;
-import team.creative.cmdcam.CMDCam;
 import team.creative.cmdcam.CommonProxy;
 import team.creative.cmdcam.client.gui.GuiPathList;
 import team.creative.cmdcam.client.path.LocalPaths;
@@ -52,10 +51,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
-        LocalPaths.init(mc.mcDataDir, event.getModConfigurationDirectory());
-        int migrated = LocalPaths.migrateLegacyFile(mc.getSession().getUsername());
-        if (migrated > 0)
-            CMDCam.LOGGER.info("Moved {} saved scenes to the {} folder", migrated, LocalPaths.FOLDER_NAME);
+        LocalPaths.init(mc.mcDataDir, event.getModConfigurationDirectory(), mc.getSession().getUsername());
     }
 
     @Override

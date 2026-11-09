@@ -2,14 +2,20 @@
 
 ## 0.2.1 (2026-11-09)
 
-For several accounts sharing one Minecraft instance.
+Smooth start settings, a safer start of the game with paths in the folder, and paths for several accounts sharing one Minecraft instance.
 
+- `/cam smooth_start_duration [auto|<duration>]` sets how long the smooth start takes. `auto` keeps the old timing from the distance. New scenes take it from `defaultSmoothStartDuration` in the config, smooth start itself can still be turned off with `/cam smooth_start false` or `defaultSmoothStart`
+- A warning in chat and in the config about turning smooth start off, or making it shorter than 1 second, on servers: in default mode the player then jumps to the first point, which anti-cheat plugins may kick or ban for. It also shows once per server connection when such a scene is played
+- `/cam info` shows the smooth start settings
+- The game no longer touches the `cmdcam-paths` folder while it starts. The folder is created, and scenes of 0.1.0 are moved into it, the first time paths are used
+- Files in the folder that are larger than 4 MB, or that would unpack to more than 16 MB, are skipped instead of read. Before, a damaged or foreign file could use up the memory and freeze the game
+- If `cmdcam_scenes.dat.migrated` already existed, the scenes of 0.1.0 were copied into the folder again on every start
 - Paths in the folder now also store the id of the account that saved or copied them. An account that was renamed keeps its own paths, before only the name counted
 - Paths of another account in the folder still cannot be overwritten by `/cam save` or the save screen. Loading, copying, renaming and deleting them works as before
 
-Not fixed:
+Not confirmed:
 
-- A hang while the game starts was reported after switching accounts, with a `ConcurrentModificationException` in Minecraft's language loading (`Locale`). CMDCam is not in that stack trace, does not read the `cmdcam-paths` folder while the game starts and starts no threads. In tests in GT New Horizons and plain Forge, starting with paths of another account in the folder worked every time. The cause is not known yet
+- A freeze while the game starts was reported with paths in the folder. The logs from it show a `ConcurrentModificationException` in Minecraft's language loading (`Locale`), with Better Loading Screen and Angelica reloading resources on two threads at the same time. That happens before CMDCam is loaded, and starting with paths in the folder, also of another account, worked in every test. The changes above remove every way CMDCam could be slowed down or stopped by the folder while the game starts. If it still happens, `logs/fml-client-latest.log` of that start helps
 
 ## 0.2.0 (2026-11-05)
 
