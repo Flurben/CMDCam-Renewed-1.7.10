@@ -122,11 +122,17 @@ public final class LocalPaths {
         return new ArrayList<>(PATHS);
     }
 
+    /** From the file names alone, unpacking every file on each key press would be slow. Files which turn out unreadable are included, a new path must not take their name either. */
     public static List<String> names() {
-        refresh();
+        prepare();
         List<String> names = new ArrayList<>();
-        for (SavedPath path : PATHS)
-            names.add(path.name);
+        File[] files = folder.listFiles();
+        if (files != null)
+            for (File file : files) {
+                String fileName = file.getName();
+                if (file.isFile() && fileName.toLowerCase(Locale.ROOT).endsWith(EXTENSION))
+                    names.add(fileName.substring(0, fileName.length() - EXTENSION.length()));
+            }
         return names;
     }
 

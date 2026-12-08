@@ -31,6 +31,7 @@ path.too_large=%s is too large to send to the server, it is only saved in the cm
 path.no_permission=Only operators can change paths on this server
 path.renamed_server=Renamed %s to %s on the server
 path.deleted_server=Deleted %s on the server
+path.too_soon=Could not load %s, the server only sends one path per second. Try again
 cmdcam.gui.browser.title=Saved Paths
 cmdcam.gui.save.title=Save Path: %s, %s
 cmdcam.gui.points=%s points

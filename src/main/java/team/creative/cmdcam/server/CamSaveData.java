@@ -34,6 +34,17 @@ public class CamSaveData extends WorldSavedData {
         return paths.get(key);
     }
 
+    /** @return the path with this name, also if only the case differs: clients store paths as files, for some systems those names are the same */
+    public SavedPath find(String name) {
+        SavedPath path = paths.get(name);
+        if (path != null)
+            return path;
+        for (SavedPath other : paths.values())
+            if (other.name.equalsIgnoreCase(name))
+                return other;
+        return null;
+    }
+
     public List<SavedPath> all() {
         return new ArrayList<>(paths.values());
     }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2 (2026-12-08)
+
+Fixed:
+
+- Saving a path under a name that only differs in upper and lower case from a path on the server made a second path there, and `/cam load` could then give the old one. The server now replaces that path and keeps its spelling, as the folder does, and loading ignores case there too
+- A player could make the server send a path as often as they liked. The server now sends one path per player per second and tells the player to wait otherwise
+- Path files and server paths with follow speeds that are not numbers are refused, they made the camera position invalid
+- `/cam-server create` now has the same rules for names as everything else, and refuses a name only differing in case from an existing path
+- Tab completion and `/cam list` no longer unpack every file in the `cmdcam-paths` folder. Names of files that cannot be read are listed too, so a new path or copy does not take their name
+
 ## 0.2.1 (2026-11-09)
 
 Smooth start settings, a safer start of the game with paths in the folder, and paths for several accounts sharing one Minecraft instance.

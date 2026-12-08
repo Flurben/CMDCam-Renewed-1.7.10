@@ -41,7 +41,7 @@ public class SavedPath {
 
     /** @return false for data no scene should ever contain, which can only come from a damaged file or a modified client */
     public boolean isSane() {
-        if (scene.points.size() > MAX_POINTS)
+        if (scene.points.size() > MAX_POINTS || !finite(scene.posStep) || !finite(scene.pitchStep) || !finite(scene.yawStep))
             return false;
         for (CamPoint point : scene.points)
             if (!finite(point.x) || !finite(point.y) || !finite(point.z) || !finite(point.rotationYaw) || !finite(point.rotationPitch) || !finite(point.roll) || !finite(point.zoom))

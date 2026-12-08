@@ -354,6 +354,52 @@ final class PathTests {
         cleanUp();
     }
 
+    /** Findings of the audit: names differing in case, requests too quickly, broken settings in files, names from /cam-server create and the list of names. */
+    void testAuditFixes() throws Exception {
+        cleanUp();
+        // The server keeps one path for names only differing in case, with the first spelling, as the folder does
+        t.fillScene();
+        t.cam("save t_Case");
+        t.check(waitOnServer("t_Case", true), "not saved on the server");
+        InGameTestMod.sleep(1100);
+        t.clientDo(() -> CMDCamClient.getScene().points.add(new CamPoint(9, 9, 9, 0, 0, 0, 70)));
+        int points = t.scene().points.size();
+        t.cam("save t_case");
+        t.check(t.waitFor(3000, () -> onServer("t_Case").scene.points.size() == points), "the path on the server was not replaced");
+        t.check(onServer("t_case") == null, "a second path only differing in case on the server");
+        t.check(inFolder("t_case") != null && "t_Case".equals(inFolder("t_case").name), "the spelling in the folder changed");
+
+        // Loading ignores case on the server as well, and a second request within a second is refused with a message
+        InGameTestMod.sleep(1100);
+        t.clientDo(() -> CMDCamClient.getScene().points.clear());
+        t.cam("load t_CASE");
+        t.check(t.waitFor(5000, () -> CMDCamClient.getScene().points.size() == points), "not loaded with another case");
+        t.clientDo(() -> CMDCamClient.getScene().points.clear());
+        t.cam("load t_Case");
+        InGameTestMod.sleep(600);
+        t.check(t.scene().points.isEmpty(), "a second load within a second was answered");
+        InGameTestMod.sleep(600);
+        t.cam("load t_Case");
+        t.check(t.waitFor(5000, () -> !CMDCamClient.getScene().points.isEmpty()), "loading did not work again after a second");
+
+        // Follow speeds which are not numbers make a file unusable
+        File folder = new File(mc.mcDataDir, "cmdcam-paths");
+        SavedPath broken = path("t_nan_step", "Someone", 1000, 0);
+        broken.scene.posStep = Double.NaN;
+        CompressedStreamTools.writeCompressed(broken.save(), new java.io.FileOutputStream(new File(folder, "t_nan_step.nbt")));
+        t.check(inFolder("t_nan_step") == null, "a path with a follow speed which is not a number was read");
+        t.check(t.client(LocalPaths::names).contains("t_nan_step"), "the names should include files which cannot be read, so their names are not taken");
+        t.check(!t.client(() -> new SavedPath("x", broken.scene).isSane()), "isSane accepts a NaN step");
+
+        // /cam-server create has the same rules for names
+        t.serverCommand("/cam-server create t_bad|name");
+        t.check(onServer("t_bad|name") == null, "/cam-server create accepted an invalid name");
+        t.serverCommand("/cam-server create T_CASE");
+        t.check(onServer("T_CASE") == null, "/cam-server create made a second path only differing in case");
+        cleanUp();
+        new File(folder, "t_nan_step.nbt").delete();
+    }
+
     void testStorage() throws Exception {
         cleanUp();
         String player = t.client(() -> mc.getSession().getUsername());

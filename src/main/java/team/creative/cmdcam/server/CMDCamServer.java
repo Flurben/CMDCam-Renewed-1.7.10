@@ -21,7 +21,11 @@ public class CMDCamServer {
     /** Answering sends every saved path, a client should not be able to ask for that all the time. */
     private static final long LIST_INTERVAL_MILLIS = 1000;
 
+    /** A path can be large, sending one is limited the same way. */
+    private static final long GET_INTERVAL_MILLIS = 1000;
+
     private static final Map<UUID, Long> LAST_LIST = new HashMap<>();
+    private static final Map<UUID, Long> LAST_GET = new HashMap<>();
 
     /** The player owning this singleplayer world, null on a dedicated server. */
     public static volatile EntityPlayerMP localOwner;
@@ -44,18 +48,17 @@ public class CMDCamServer {
     public static void handlePacket(CamPacket packet, EntityPlayerMP player) {
         switch (packet.action) {
             case GET:
-                get(packet.id, player);
+                if (allowed(LAST_GET, player, GET_INTERVAL_MILLIS))
+                    get(packet.id, player);
+                else
+                    sendResult(player, false, "path.too_soon", packet.id);
                 break;
             case SET:
                 set(packet, player);
                 break;
             case LIST:
-                Long last = LAST_LIST.get(player.getUniqueID());
-                long now = System.currentTimeMillis();
-                if (last == null || now - last >= LIST_INTERVAL_MILLIS || now < last) {
-                    LAST_LIST.put(player.getUniqueID(), now);
+                if (allowed(LAST_LIST, player, LIST_INTERVAL_MILLIS))
                     sendList(player);
-                }
                 break;
             case RENAME:
                 rename(packet, player);
@@ -71,6 +74,16 @@ public class CMDCamServer {
         }
     }
 
+    /** @return false if this player asked for the same within the interval, the request is then ignored */
+    private static boolean allowed(Map<UUID, Long> last, EntityPlayerMP player, long interval) {
+        Long before = last.get(player.getUniqueID());
+        long now = System.currentTimeMillis();
+        if (before != null && now - before < interval && now >= before)
+            return false;
+        last.put(player.getUniqueID(), now);
+        return true;
+    }
+
     private static void markLoaded(String name) {
         SavedPath path = data().getPath(name);
         if (path != null) {
@@ -80,13 +93,13 @@ public class CMDCamServer {
     }
 
     private static void get(String name, EntityPlayerMP player) {
-        SavedPath path = data().getPath(name);
+        SavedPath path = data().find(name);
         if (path == null) { // The client looks in its own folder next
             CMDCam.NETWORK.sendTo(new CamPacket(CamPacket.Action.LOAD_FAIL, name, null), player);
             return;
         }
-        markLoaded(name);
-        CMDCam.NETWORK.sendTo(new CamPacket(CamPacket.Action.SET, name, SceneNBT.save(path.scene)), player);
+        markLoaded(path.name);
+        CMDCam.NETWORK.sendTo(new CamPacket(CamPacket.Action.SET, path.name, SceneNBT.save(path.scene)), player);
     }
 
     private static void set(CamPacket packet, EntityPlayerMP player) {
@@ -98,8 +111,10 @@ public class CMDCamServer {
             player.addChatMessage(new ChatComponentTranslation("scene.save_fail"));
             return;
         }
-        SavedPath existing = data().getPath(packet.id);
-        SavedPath path = new SavedPath(packet.id, SceneNBT.load(packet.nbt));
+        // A name only differing in case replaces that path and keeps its spelling, as the files of the clients do
+        SavedPath existing = data().find(packet.id);
+        String name = existing != null ? existing.name : packet.id;
+        SavedPath path = new SavedPath(name, SceneNBT.load(packet.nbt));
         if (!path.isSane()) {
             player.addChatMessage(new ChatComponentTranslation("scene.save_fail"));
             return;
@@ -111,7 +126,7 @@ public class CMDCamServer {
         if (existing != null)
             path.lastLoaded = existing.lastLoaded;
         data().set(path);
-        player.addChatMessage(new ChatComponentTranslation("scene.save_server", packet.id));
+        player.addChatMessage(new ChatComponentTranslation("scene.save_server", name));
     }
 
     private static void rename(CamPacket packet, EntityPlayerMP player) {
@@ -122,7 +137,7 @@ public class CMDCamServer {
             sendResult(player, false, "path.invalid_name", newName);
         else if (data().getPath(packet.id) == null)
             sendResult(player, false, "scene.remove_fail", packet.id);
-        else if (!packet.id.equals(newName) && data().getPath(newName) != null)
+        else if (data().find(newName) != null && data().find(newName) != data().getPath(packet.id))
             sendResult(player, false, "scene.exists", newName);
         else {
             data().rename(packet.id, newName);

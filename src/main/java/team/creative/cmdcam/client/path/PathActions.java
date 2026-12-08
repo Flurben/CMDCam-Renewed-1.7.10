@@ -80,7 +80,7 @@ public final class PathActions {
         CommandCam.send(mc.thePlayer, "path.saved", path.name);
 
         if (CMDCamClient.serverAvailable())
-            upload(name, scene);
+            upload(path.name, scene);
     }
 
     private static void upload(String name, CamScene scene) {

@@ -19,6 +19,7 @@ import team.creative.cmdcam.common.math.point.CamPoint;
 import team.creative.cmdcam.common.packet.CamPacket;
 import team.creative.cmdcam.common.scene.CamScene;
 import team.creative.cmdcam.common.scene.SavedPath;
+import team.creative.cmdcam.common.scene.path.PathNames;
 import team.creative.cmdcam.common.scene.SceneNBT;
 import team.creative.cmdcam.common.util.EntityUtil;
 
@@ -97,7 +98,9 @@ public class CommandCamServer extends CamCommandBase implements CamCommandProces
             case "create":
                 if (args.length < 2)
                     throw new WrongUsageException("/cam-server create <scene>");
-                if (CMDCamServer.data().get(args[1]) != null)
+                if (!PathNames.isValid(args[1]))
+                    throw new CommandException("path.invalid_name", args[1]);
+                if (CMDCamServer.data().find(args[1]) != null)
                     throw new CommandException("scene.exists", args[1]);
                 SavedPath created = new SavedPath(args[1], CamScene.createDefault());
                 created.creator = sender.getCommandSenderName();

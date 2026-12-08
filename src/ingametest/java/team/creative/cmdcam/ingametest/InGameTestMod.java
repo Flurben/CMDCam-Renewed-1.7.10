@@ -656,6 +656,7 @@ public class InGameTestMod {
             test("paths: stored in the folder of the game", paths::testStorage);
             test("paths: move between worlds", paths::testBetweenWorlds);
             test("paths: accounts sharing the folder", paths::testAccounts);
+            test("paths: audit fixes", paths::testAuditFixes);
             test("paths: list opens from chat, sorts and filters", paths::testList);
             test("paths: load, duplicate, rename, delete in the list", paths::testRowActions);
             test("paths: advanced load moves the whole path", paths::testAdvancedLoad);
